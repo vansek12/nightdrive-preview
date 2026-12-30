@@ -154,6 +154,8 @@ export async function startDrive(status,downloads=null) {
   const hud = createHud(world,destination,modes);
   const tripDisplay=createTripDisplay(vehicle.body,vehicleId,world.roadProfile);
   const phoneNav=vehicleId==='m2'?createPhoneNavigation(vehicle.body,world.roadProfile):null;
+  // Ordinary startup uses the existing phone immediately; only photographic QA waits for the native asset.
+  if(fixed&&phoneNav?.ready)await phoneNav.ready;
   const shadeDriver=prepareVehicleLighting(scene,vehicle);
   if(files.deferHands&&vehicle.arms)vehicle.arms.onReady=rig=>rig.pivot.traverse(shadeDriver);
   const audio = createDriveAudio({vehicleId});
@@ -167,7 +169,7 @@ export async function startDrive(status,downloads=null) {
   if(fixture)fixture.paddleShift=()=>({from:s.shiftFrom,to:s.shiftTo,source:s.shiftSource,age:motion.time-s.shiftAt});
   if(fixture)fixture.pose=()=>({seed:world.seed,roadVersion:world.roadVersion,particleShutter:scene.userData.particleShutter===true,tick:physics.clock.tick,vehicle:vehicleId,
     position:[s.x,s.y,s.z],orientation:[s.yaw,s.pitch,s.roll],speedMps:s.speed,slipRad:s.slipAngle,
-    weather:world.weatherState?.mode??null,traffic:traffic.diagnostics(),oncomingDistanceM:fixture.oncomingDistance(),simTime:s.time,highBeam:high,engineRunning:s.engineRunning,ignitionOn:s.ignitionOn,handwheelAngle:s.handwheelAngle,gear:s.gear,rpm:s.rpm,shiftSeq:s.shiftSeq,shiftAt:s.shiftAt,shiftFrom:s.shiftFrom,shiftTo:s.shiftTo,shiftSource:s.shiftSource,paddles:animation.diagnostics().paddles,handsPaddle:vehicle.arms?.paddleDiagnostics?.()??null,driverBody:vehicle.driverBody?.diagnostics?.()??null});
+    weather:world.weatherState?.mode??null,traffic:traffic.diagnostics(),oncomingDistanceM:fixture.oncomingDistance(),simTime:s.time,highBeam:high,engineRunning:s.engineRunning,ignitionOn:s.ignitionOn,handwheelAngle:s.handwheelAngle,gear:s.gear,rpm:s.rpm,shiftSeq:s.shiftSeq,shiftAt:s.shiftAt,shiftFrom:s.shiftFrom,shiftTo:s.shiftTo,shiftSource:s.shiftSource,paddles:animation.diagnostics().paddles,handsPaddle:vehicle.arms?.paddleDiagnostics?.()??null,driverBody:vehicle.driverBody?.diagnostics?.()??null,phoneNavigation:phoneNav?.diagnostics?.()??null});
   const qaKeys=new Set(),qaMapped=new Set();
   const physicsMonitor=attachPhysicsMonitor(physics,{initial:params.has('telemetry'),graphics,
     steeringDirection:code=>{qaKeys.clear();qaKeys.add(code);const result=driver.customized?driver.mapped(qaKeys,current.keyboard,qaMapped):mapDriveKeys(qaKeys,current.keyboard,qaMapped);

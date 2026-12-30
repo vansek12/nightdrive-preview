@@ -3,6 +3,7 @@ import {createTrafficPass} from './traffic-pass.js';
 import {driveSoundState} from './drive-state.js';
 import {createNativeRoadVoice} from './native-voice.js';
 import {createEngineVoice} from './engine-voice.js';
+import {createAdaptiveEngine} from './recorded-voice.js';
 
 // Pre-scale mixed pressure by half; the curve therefore knows ±2 full-scale
 // input values and is exactly linear at ordinary listening levels. Only large
@@ -114,7 +115,7 @@ export function createDriveAudio({host=globalThis, page=host.document, vehicleId
     // The engine graph is instantiated once and runs identically on every
     // browser. Only the ambience route can change after worklet failure.
     try {
-      engine=createEngineVoice(context,master,selected==='m2'?6:10);engine.source='procedural';engine.setState(ctl());
+      engine=createAdaptiveEngine(context,master,host,selected==='m2'?(c,o)=>createEngineVoice(c,o,6):createEngineVoice,selected);engine.setState(ctl());
     } catch {backend='unavailable';return;}
     if(!context.audioWorklet||typeof host.AudioWorkletNode!=='function') {fallback(context);return;}
     try {

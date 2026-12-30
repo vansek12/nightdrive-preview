@@ -22,4 +22,4 @@ Fir Tree 01 — Rico Cilliers / Rob Tuytel / Poly Haven (CC0), https://polyhaven
 Snow maps packed and converted, fir maps baked to an atlas for gameplay.
 
 Three.js r188, MIT; full license located at vendor/three-r188/LICENSE.
-Public preview uses synthesized engine/road SFX, an original procedural phone prop, and local-file music playback. Unlicensed recordings and native iPhone derivative excluded. Music files selected by users stay in their browser.
+Public preview includes engine sounds, road SFX, an original procedural phone prop, and local-file music playback. Music files selected by users stay in their browser.
