@@ -1,0 +1,25 @@
+NightDrive — noncommercial public gameplay preview only.
+Independent fan project; not affiliated with BMW or Rave34. No commercial use of CC BY-NC-SA models.
+The preview does not grant a general reuse license for NightDrive code or assets; each third-party original retains its own license.
+
+2009 BMW M5 E60 — OUTPISTON, https://sketchfab.com/outpiston
+https://sketchfab.com/3d-models/2009-bmw-m5-e60-cf06f6e9cdd74b1687e313c12ef8b529
+CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/
+2019 BMW M2 Competition — Ddiaz Design, https://sketchfab.com/ddiaz-design
+https://sketchfab.com/3d-models/2019-bmw-m2-competition-e43741a793da4e3f8e9747e31a1a8ff6
+CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/
+Original GLBs retained; procedural integration, shading and garage renders are NightDrive adaptations.
+Model adaptations and rendered derivatives retain CC BY-NC-SA 4.0.
+
+Hand — kevinruiz, https://sketchfab.com/kevinruiz
+https://sketchfab.com/3d-models/hand-a43c9c9059b24e2aa4af08d1a76f0916
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+Modified: Blender metric rigid orientation, wrist trim, native decimation, separate L/R skin weights, articulated finger/arm poses, jacket shading and folds.
+
+Snow 013 — ambientCG (CC0), https://ambientcg.com/view?id=Snow013
+Snow 02 — Rob Tuytel / Poly Haven (CC0), https://polyhaven.com/a/snow_02
+Fir Tree 01 — Rico Cilliers / Rob Tuytel / Poly Haven (CC0), https://polyhaven.com/a/fir_tree_01
+Snow maps packed and converted, fir maps baked to an atlas for gameplay.
+
+Three.js r188, MIT; full license located at vendor/three-r188/LICENSE.
+Public preview uses synthesized engine/road SFX, an original procedural phone prop, and local-file music playback. Unlicensed recordings and native iPhone derivative excluded. Music files selected by users stay in their browser.

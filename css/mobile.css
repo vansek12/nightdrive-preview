@@ -1,0 +1,222 @@
+/* The touch interface is deliberately a thin overlay; it leaves the glass
+   and center of the road visible. Desktop layout is untouched. */
+#touch-controls[hidden] {display:none!important}
+/* Restrict native pan/pinch only on the interactive play surface. The
+   pre-render canvas is also the first touch target on hybrid devices. */
+#drive-scene {touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.touch-drive {
+  --touch-vh: 100vh;
+  --touch-left: max(10px,calc(env(safe-area-inset-left,0px) + 6px));
+  --touch-right: max(10px,calc(env(safe-area-inset-right,0px) + 6px));
+  --touch-top: max(10px,calc(env(safe-area-inset-top,0px) + 6px));
+  --touch-bottom: max(10px,calc(env(safe-area-inset-bottom,0px) + 6px));
+  --touch-content-width: calc(100vw - var(--touch-left) - var(--touch-right));
+  --touch-stroke: rgba(215,228,238,.34);
+  --touch-surface: rgba(8,18,31,.81);
+  --touch-ink: #e9f1f7;
+  --touch-accent: var(--accent);
+  --touch-wheel-width: min(clamp(126px,27vw,218px),calc(var(--touch-content-width)*.37));
+  --touch-pedal-width: clamp(48px,calc(var(--touch-content-width)*.13),90px);
+  --touch-pedal-height: clamp(70px,calc(var(--touch-vh)*.24),100px);
+  --touch-handbrake-height: 44px;
+  --touch-pedal-gap: 6px;
+  --touch-action-size: clamp(44px,5.6vw,52px);
+  --touch-action-gap: clamp(4px,.7vw,7px);
+  --touch-actions-width: calc(var(--touch-action-size)*6 + var(--touch-action-gap)*5);
+  overscroll-behavior:none;
+}
+@supports(height:100dvh){.touch-drive{--touch-vh:100dvh}}
+.touch-drive #hud {
+  inset:var(--touch-top) var(--touch-right) auto var(--touch-left);
+  height:calc(var(--touch-vh) - var(--touch-top) - var(--touch-bottom));
+}
+.touch-drive #help,.touch-drive #sound-state {display:none}
+.touch-drive #top-bar {gap:5px;min-height:28px;font-size:12px;width:max-content;flex-wrap:wrap;max-width:max(106px,calc(100% - var(--touch-actions-width) - 8px))}
+.touch-drive #vehicle-label{font-size:10px;letter-spacing:.035em}
+.touch-drive #distance{min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.touch-drive #surface {font-size:10px;padding:3px 6px}
+.touch-drive #turn-hint {gap:5px}
+.touch-drive #turn-arrow {font-size:24px}
+.touch-drive #turn-dir {font-size:12px}
+.touch-drive #turn-speed {font-size:10px}
+.touch-drive #cluster {
+  left:50%;right:auto;transform:translateX(-50%);
+  gap:7px;bottom:3px;white-space:nowrap;
+}
+.touch-drive #cluster{min-width:0;padding-bottom:10px}
+.touch-drive #gear-ring{width:24px;height:29px}
+.touch-drive #gear{font-size:20px}
+.touch-drive #tach svg{height:5px}
+.touch-drive #revs,.touch-drive #stability,.touch-drive .nd-mark{display:none}
+.touch-drive #distance{border:0;padding:0}
+.touch-drive #drift-box{padding:0;border:0}
+.touch-drive #turn-hint{padding:3px 4px;max-width:45%}
+.touch-drive .cabin-telltales{font-size:10px}
+.touch-drive #speed {font-size:33px;line-height:1}
+.touch-drive #unit {font-size:10px}
+.touch-drive #drift-box {
+  left:50%;right:auto;bottom:48px;transform:translate(-50%,3px);text-align:center;white-space:nowrap;
+}
+.touch-drive #drift-box.active {transform:translate(-50%,0)}
+.touch-drive #drift-label {font-size:9px}
+.touch-drive #drift-stats {font-size:12px}
+
+#touch-controls {
+  position:fixed;inset:0 0 auto;z-index:4;pointer-events:none;height:var(--touch-vh);
+  color:var(--touch-ink);font:500 11px/1.15 system-ui,-apple-system,Arial,sans-serif;
+}
+#touch-controls button,#touch-controls [data-drive-input] {
+  pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;
+  -webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+}
+#touch-controls button {font:inherit;color:inherit;min-width:44px;min-height:44px}
+#touch-controls button:focus-visible,#touch-controls [role=slider]:focus-visible {
+  outline:2px solid var(--touch-accent);outline-offset:3px;
+}
+.touch-actions {
+  position:absolute;display:flex;flex-wrap:wrap;justify-content:flex-end;align-content:flex-start;
+  gap:var(--touch-action-gap);right:var(--touch-right);top:var(--touch-top);
+  max-width:var(--touch-content-width);width:max-content;
+}
+.touch-action {
+  position:relative;display:grid;place-content:center;justify-items:center;
+  gap:1px;width:var(--touch-action-size);height:var(--touch-action-size);padding:2px;flex-shrink:0;
+  border:1px solid var(--touch-stroke);border-radius:3px;
+  background:var(--touch-surface);
+}
+.touch-action svg {width:21px;height:21px}
+.touch-action span {font-size:10px}
+.touch-fullscreen .fs-exit {display:none}
+.touch-fullscreen.is-on .fs-enter {display:none}
+.touch-fullscreen.is-on .fs-exit {display:block}
+.touch-action:disabled {opacity:.68}
+.touch-notice {
+  position:absolute;left:50%;top:max(calc(var(--touch-top) + 98px),calc(var(--touch-vh)*.24));
+  transform:translateX(-50%);margin:0;padding:9px 13px;width:max-content;
+  max-width:min(360px,calc(var(--touch-content-width) - 14px));border-radius:3px;
+  background:#0b131aee;border:1px solid #71818b;color:#eff4f7;
+  font:500 12px/1.45 system-ui,sans-serif;text-align:center;pointer-events:none;
+}
+.touch-notice:empty {opacity:0;border:0;padding:0}
+.touch-action.is-on,.touch-action:active {
+  border-color:var(--touch-accent);color:#ffd2af;background:rgba(65,40,22,.80)
+}
+.touch-muted-mark {
+  display:none;position:absolute;top:15px;left:11px;width:26px;height:2px;
+  border-radius:1px;transform:rotate(-43deg);background:#ffd2af;
+}
+.touch-action[data-drive-action=sound].is-on .touch-muted-mark {display:block}
+.touch-wheel {
+  position:absolute;bottom:var(--touch-bottom);left:var(--touch-left);
+  width:var(--touch-wheel-width);
+}
+.touch-label {
+  display:flex;justify-content:space-between;margin:0 3px 6px;
+  color:rgba(234,241,247,.84);font-size:10px;letter-spacing:.13em;
+  text-shadow:0 1px 5px #000;
+}
+.touch-steering {
+  position:relative;display:grid;align-items:center;
+  height:clamp(64px,calc(var(--touch-vh)*.225),94px);min-height:64px;padding:8px;
+  border:1px solid var(--touch-stroke);border-radius:3px;background:var(--touch-surface);
+}
+.touch-steering.is-held {border-color:var(--touch-accent)}
+.touch-wheel-track {
+  position:absolute;width:74%;height:2px;left:13%;top:50%;outline-offset:6px;outline:1px dashed #9cb4cd44;
+  display:flex;justify-content:space-between;background:rgba(222,232,240,.42)
+}
+.touch-wheel-track i {
+  width:1px;height:8px;margin-top:-3px;background:rgba(236,245,251,.55)
+}
+.touch-wheel-track i:nth-child(2) {height:13px;margin-top:-5px}
+.touch-wheel-thumb {
+  position:absolute;pointer-events:none;top:50%;left:clamp(25px,var(--thumb-position,50%),calc(100% - 25px));
+  transform:translate(-50%,-50%);display:grid;place-items:center;
+  width:49px;height:49px;border:1px solid rgba(209,224,237,.70);
+  border-radius:50%;background:#151f27;color:#e3edf6;
+  box-shadow:0 2px 6px #0009;
+}
+.touch-wheel-thumb svg {width:33px;height:33px}
+.touch-steering.is-held .touch-wheel-thumb {
+  color:var(--touch-accent);border-color:var(--touch-accent);background:#28211e;
+}
+.touch-drive-pedals {
+  position:absolute;right:var(--touch-right);bottom:var(--touch-bottom);display:grid;
+  grid-template-columns:repeat(2,var(--touch-pedal-width));gap:var(--touch-pedal-gap);
+}
+.touch-pedal {
+  display:flex;flex-direction:column;justify-content:center;align-items:center;gap:5px;
+  height:var(--touch-pedal-height);padding:4px 2px;border-radius:3px;
+  border:1px solid var(--touch-stroke);background:var(--touch-surface);
+}
+.touch-pedal svg {width:25px;height:25px}
+.touch-pedal span,.touch-action span{font:650 10px var(--display);text-transform:uppercase;letter-spacing:.045em}
+.touch-action.is-on{box-shadow:inset 0 -3px var(--touch-accent)}
+.touch-brake{border-bottom:4px solid #c1d3e2}
+.touch-pedal small {font-size:9px;opacity:.72}
+.touch-handbrake {
+  grid-column:1/-1;flex-direction:row;gap:7px;height:var(--touch-handbrake-height);
+  border-color:rgba(244,178,132,.48);color:var(--touch-accent)!important;
+}
+.touch-handbrake svg {width:19px;height:19px}
+.touch-pedal.is-held {
+  color:#fff1df!important;border-color:var(--touch-accent);background:#613d27d9;
+}
+.touch-throttle {background:#482914cf;border-color:#ff9e59aa;border-bottom:4px solid var(--touch-accent)}
+.touch-throttle.is-held {background:var(--touch-accent);border-color:#ffceaf;color:#161b21!important}
+.touch-brake.is-held {background:#674039e3;border-color:#ffbbab}
+
+/* Put the turn hint below the action bar rather than under a button.
+   The narrow landscape variant keeps it beside the wheel, not over the road. */
+@media (orientation:landscape) {
+  .touch-drive #turn-hint {top:calc(var(--touch-action-size) + 6px)}
+  .touch-drive #speed {font-size:clamp(27px,4vw,36px)}
+}
+@media (orientation:landscape) and (max-width:700px) {
+  .touch-drive #top-bar {gap:4px;font-size:11px}
+  .touch-drive #turn-hint {top:44px;left:0;right:auto;transform:none}
+}
+/* On very small landscape views, make the first line entirely informational
+   and the second line the compact 44px action targets. */
+@media (orientation:landscape) and (max-width:490px) {
+  .touch-drive #top-bar {max-width:calc(100% - 110px)}
+  .touch-drive #turn-hint {top:2px;left:auto;right:0;transform:none;max-width:104px}
+  .touch-actions {top:calc(var(--touch-top) + 40px)}
+  .touch-drive {--touch-wheel-width:calc(var(--touch-content-width)*.34);--touch-pedal-width:clamp(44px,calc(var(--touch-content-width)*.14),66px)}
+}
+/* Short screens keep the centre usable without shrinking tap targets. */
+@media (orientation:landscape) and (max-height:365px) {
+  .touch-drive {--touch-pedal-height:clamp(60px,calc(var(--touch-vh)*.23),82px)}
+  .touch-drive #drift-box {bottom:41px}
+  .touch-drive #speed {font-size:29px}
+  .touch-label {font-size:9px;margin-bottom:4px}
+  .touch-steering {height:clamp(62px,calc(var(--touch-vh)*.20),74px);min-height:62px}
+}
+@media (orientation:portrait) {
+  .touch-drive {
+    --touch-wheel-width:min(clamp(122px,44vw,225px),calc(var(--touch-content-width)*.47));
+    --touch-pedal-width:clamp(44px,calc(var(--touch-content-width)*.22),98px);
+    --touch-pedal-height:clamp(76px,calc(var(--touch-vh)*.16),106px);
+    --touch-handbrake-height:46px;
+  }
+  .touch-drive #top-bar {max-width:calc(100% - 108px)}
+  .touch-drive #turn-hint {top:2px;right:0;left:auto;transform:none;justify-content:flex-end;max-width:104px;gap:4px}
+  .touch-drive #turn-text {min-width:0}
+  .touch-drive #turn-dir,.touch-drive #turn-speed {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .touch-actions {top:calc(var(--touch-top) + 39px)}
+  .touch-drive #cluster {bottom:calc(var(--touch-pedal-height) + var(--touch-handbrake-height) + var(--touch-pedal-gap) + 12px)}
+  .touch-drive #drift-box {bottom:calc(var(--touch-pedal-height) + var(--touch-handbrake-height) + var(--touch-pedal-gap) + 54px)}
+}
+@media (orientation:portrait) and (max-width:350px) {
+  .touch-drive {--touch-action-size:44px;--touch-action-gap:4px;--touch-pedal-gap:5px}
+  .touch-drive #top-bar {gap:4px;font-size:11px}
+  .touch-drive #surface {font-size:9px;padding-inline:4px}
+  .touch-action span {font-size:9px}
+}
+@media (prefers-reduced-motion:reduce) {
+  .touch-drive #drift-box,.touch-drive #rpm-arc {transition:none}
+}
+
+.touch-gears{position:absolute;right:var(--touch-right);top:calc(var(--touch-top) + var(--touch-action-size) + 8px);display:flex;gap:var(--touch-action-gap)}
+.touch-gears[hidden]{display:none!important}
+@media (orientation:portrait){.touch-gears{top:calc(var(--touch-top) + var(--touch-action-size) + 48px)}}

@@ -1,0 +1,189 @@
+*{box-sizing:border-box}
+:root{--accent:#ff8c43;--ink:#f4f7fc;--muted:#a9bacb;--line:#a9cbea30;--deep:#09111c;--display:Bahnschrift,"Arial Narrow",system-ui,sans-serif}
+body{margin:0;background:#070c12;color:var(--ink);font:14px/1.45 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+canvas{display:block}
+#frost,[hidden]{display:none!important}
+:focus-visible{outline:2px solid #ffc08c;outline-offset:3px}
+.nd-mark{display:inline-block;width:29px;height:17px;transform:skew(-27deg);background:repeating-linear-gradient(90deg,currentColor 0 7px,transparent 7px 10px);color:var(--accent)}
+/* A quiet instrument cluster. Fixed width/digits keep telemetry from moving the layout. */
+#hud{position:fixed;inset:clamp(16px,3vh,34px) clamp(20px,2.7vw,54px);pointer-events:none;z-index:2;
+ font:550 13px/1.3 "Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;color:#f5f4ef;
+ text-shadow:0 1px 3px #000,0 1px 12px #000a;user-select:none}
+body.cinematic-view :is(#hud,.settings-launch),body.settings-open #hud,body[data-hud-visible=off] #hud,
+body[data-drift-hud=off] #drift-box:not([data-mode=timeTrial]){visibility:hidden!important}
+body[data-drive-hints=off] :is(#turn-hint,#help){display:none!important}
+#top-bar{display:flex;width:fit-content;align-items:center;gap:12px;min-height:34px;
+ padding:2px 10px 2px 7px;background:linear-gradient(90deg,#0b1118a8,#0b111830);border-radius:3px}
+#top-bar .nd-mark{width:15px;height:9px;background:repeating-linear-gradient(90deg,currentColor 0 3px,transparent 3px 5px)}
+#vehicle-label{font-size:12px;font-weight:650;letter-spacing:.035em;white-space:nowrap}
+#distance{padding-left:12px;border-left:1px solid #e8e4de55;color:#f6f1e7}
+#surface,#sound-state,#stability{font-size:10px;font-weight:600;letter-spacing:.085em;color:#d4d7d9}
+#sound-state:not(.off){display:none}
+#surface.warn,#sound-state.off,#stability.intervenes{color:#ffb379}
+#turn-hint{position:absolute;top:0;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;
+ padding:4px 11px 5px 8px;background:linear-gradient(100deg,#10151bdd,#10151b63);border-left:2px solid #eaa96c;border-radius:0 3px 3px 0}
+#turn-arrow{font:650 23px/1 system-ui;color:#ffc591}
+#turn-dir{font-size:13px;font-weight:650}
+#turn-speed{font-size:10px;color:#d3d8dc}
+#cluster{position:absolute;bottom:0;right:0;display:flex;align-items:center;justify-content:flex-end;gap:9px;
+ width:clamp(142px,13vw,174px);padding:3px 8px 26px;isolation:isolate}
+#cluster::before{content:"";position:absolute;z-index:-1;inset:-12px -10px -10px -16px;
+ background:radial-gradient(ellipse at 74% 77%,#071019a6,transparent 77%);pointer-events:none}
+#gear-ring{display:grid;place-items:center;flex:none;width:24px;height:28px;border:1px solid #ecbb8999;
+ border-radius:3px;color:#ffcf9c;background:#17181099}
+#gear{font-size:17px;font-weight:650;line-height:1}
+#speed-wrap{display:flex;align-items:baseline;gap:5px}
+#speed{font-size:clamp(44px,3.8vw,60px);line-height:.96;font-weight:480;letter-spacing:-.052em}
+#unit,#revs{font-size:11px;letter-spacing:.025em;color:#e0e2e1}
+#tach{position:absolute;bottom:0;left:8px;right:8px}
+#tach svg{display:block;width:100%;height:4px}
+.track,.arc{fill:none;stroke:#e5efef61;stroke-width:6}
+.arc{stroke:#f5b577;stroke-dasharray:106.8;stroke-dashoffset:106.8;transition:stroke-dashoffset 50ms linear}
+.arc.redline{stroke:#ff6659}
+#revs{margin-top:4px;font-size:10px}
+#stability{position:absolute;right:0;bottom:0}
+.cabin-telltales{position:absolute;bottom:100%;right:0;white-space:nowrap;color:#a6e9ba;display:flex;gap:8px}
+[data-cabin-engine]{color:#ffbd8b}
+#drift-box{position:absolute;right:0;bottom:clamp(95px,7vw,119px);opacity:0;transform:translateY(4px);
+ transition:opacity .15s,transform .15s;text-align:right;border-right:2px solid #f5b577;padding-right:8px}
+#drift-box.active{opacity:1;transform:none}
+#drift-label{font-size:9px;letter-spacing:.12em;color:#ffc896}
+#drift-stats{font-size:16px}
+#help{position:absolute;bottom:2px;left:0;display:flex;gap:7px 13px;flex-wrap:wrap;max-width:65%;
+ padding:4px 8px;background:linear-gradient(90deg,#0b11189c,#0b111842);border-radius:3px;color:#e2e4e3;font:450 11px/1.4 system-ui}
+#help span{display:inline-flex;align-items:center;gap:4px}
+kbd{border:1px solid #b0c6d680;border-bottom-width:2px;background:#0d1620ad;color:var(--ink);font:600 11px/1.2 var(--display);padding:4px 6px 2px;min-width:23px;border-radius:3px;text-align:center}
+#help kbd{font:600 10px/1 system-ui;min-width:0;padding:2px 3px;border:1px solid #c9cdd04f;border-radius:2px;background:#0c121880}
+#help.rolling span:nth-child(n+5){display:none}
+@media(max-width:980px){#help span:nth-child(n+5){display:none}#hud #sound-state{display:none}}
+@media(max-width:740px){#help,#top-bar .nd-mark{display:none}#turn-hint{top:48px}#cluster{width:125px}#speed{font-size:40px}}
+/* Keep the existing touch-zone geometry, rather than inheriting the desktop cluster width. */
+body.touch-drive #cluster{width:auto;padding-inline:0}
+body.touch-drive #tach{left:0;right:0}
+body.touch-drive #top-bar{padding:0 3px}
+/* The roadside print is static inline geometry. Only the renderer's real
+   status string controls the entry; no timers, progress fiction or animation loop. */
+.boot{position:fixed;inset:0;z-index:8;isolation:isolate;overflow:auto;pointer-events:none;
+ display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;
+ padding:max(clamp(22px,6vh,64px),env(safe-area-inset-top,0px)) max(24px,env(safe-area-inset-right,0px))
+ max(clamp(36px,12vh,116px),env(safe-area-inset-bottom,0px)) max(clamp(22px,8vw,132px),env(safe-area-inset-left,0px));
+ background:#0a1018;color:#f3f0e7}
+.boot:has(#status[hidden]){display:none}
+.entry-landscape,.boot::after{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.entry-landscape{z-index:-2}
+.boot::after{content:"";z-index:-1;background:linear-gradient(90deg,#080d1699,transparent 64%),linear-gradient(0deg,#070d15b3,transparent 45%)}
+.entry-wordmark,.entry-kicker{display:flex;align-items:center;gap:10px;letter-spacing:.2em;font:650 11px/1.3 "Segoe UI",system-ui,sans-serif}
+.entry-wordmark{color:#e0e4e4;letter-spacing:.18em}
+.entry-wordmark .nd-mark{width:23px;height:12px;background:repeating-linear-gradient(90deg,currentColor 0 5px,transparent 5px 8px);color:#e8ae72}
+.entry-copy{max-width:min(36rem,100%);margin-top:24px;text-shadow:0 1px 8px #08101b}
+.entry-kicker{margin:0 0 10px;text-transform:uppercase;letter-spacing:.2em;color:#e8b888}
+.entry-kicker::before{content:"";width:24px;height:1px;background:currentColor}
+#entry-heading{margin:0 0 16px;font:470 clamp(38px,6vw,86px)/1.07 "Segoe UI",system-ui,sans-serif;letter-spacing:-.052em;text-wrap:balance}
+#status,.entry-copy noscript{display:block;max-width:32rem;overflow-wrap:anywhere;white-space:pre-line;
+ font:450 clamp(13px,1.3vw,16px)/1.5 "Segoe UI",system-ui,sans-serif;color:#d7dddf}
+.vehicle-recover{pointer-events:auto;display:inline-flex;align-items:center;margin-top:14px;min-height:44px;
+ padding:0 16px;background:#efbc88;color:#18181c;border:0;border-radius:3px;font-weight:650;cursor:pointer}
+.vehicle-recover:hover{background:#ffcf9c}
+@media (max-aspect-ratio:4/5){.entry-landscape{width:210%;left:-105%}.boot::after{background:linear-gradient(0deg,#080f19da,transparent 67%)}}
+@media (max-height:430px){.boot{padding-block:15px max(16px,env(safe-area-inset-bottom,0px))}.entry-copy{margin-top:12px}#entry-heading{font-size:clamp(29px,5vw,47px);margin-bottom:5px}.entry-kicker{margin-bottom:6px}}
+/* Model portraits remain in the garage only. */
+.set-brand{display:flex;align-items:center;font:italic 900 22px/1 Arial,sans-serif;letter-spacing:-.055em}
+.set-brand span{color:var(--accent)}
+.set-brand i{margin-right:.5em;width:1.26em;height:.75em}
+.studio{position:relative;isolation:isolate;width:100%;aspect-ratio:1500/740}
+.studio:before{content:"";position:absolute;inset:57% 7% 3%;background:radial-gradient(ellipse,#000 20%,#01050b90 45%,transparent 70%);transform:rotate(-5deg)}
+.model-render{position:absolute;inset:0;background:url('../assets/ui/m5.webp') center/contain no-repeat}
+[data-model=m2] .model-render{background-image:url('../assets/ui/m2.webp')}
+.drive-diagnostics{position:fixed;top:1rem;left:1rem;z-index:42;width:min(92vw,37rem);max-height:80vh;overflow:auto;background:#08121bf5;color:var(--ink);font:12px/1.5 Consolas,monospace;padding:16px;border-top:3px solid var(--accent)}
+.drive-diagnostics pre{white-space:pre-wrap;overflow-wrap:anywhere}
+.drive-diagnostics button{padding:9px;background:#233244;color:inherit;border:0;margin:2px;cursor:pointer}
+.drive-diagnostics button:hover{background:#364d64}
+@media(prefers-reduced-motion:reduce){*,:before,:after{animation:none!important;transition:none!important}}
+
+#drive-mode-detail,#drive-mode-record{font-size:10px;line-height:1.55;color:#d4c8b7;}
+#drive-mode-detail{color:#f4c38d;font-weight:600;}
+
+/* Clear end-of-attempt state; keep the actual impact view beneath the tint. */
+body[data-crashed=on] :is(#hud,#touch-controls,.settings-launch){visibility:hidden!important}
+#drive-crash{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;box-sizing:border-box;margin:0;border:0;padding:0;overflow:auto;background:radial-gradient(ellipse at 50% 72%,rgba(255,22,18,.045) 14%,rgba(180,15,12,.12) 65%,rgba(255,24,10,.18) 100%),linear-gradient(to bottom,rgba(155,15,9,.065),rgba(85,10,7,.06));color:#f5f3f1;}
+#drive-crash[hidden]{display:none!important}
+#drive-crash::backdrop{background:transparent}
+.crash-result{position:absolute;left:max(3.75vw,env(safe-area-inset-left,0px));right:max(3.75vw,env(safe-area-inset-right,0px));bottom:max(5.5vh,calc(env(safe-area-inset-bottom,0px) + 20px));font-family:Arial,system-ui,sans-serif;text-shadow:0 1px 5px rgba(0,0,0,.65);}
+#crash-heading{margin:0;font:400 clamp(29px,6.4vh,74px)/1.08 Arial,system-ui,sans-serif;letter-spacing:.012em;color:#fff;}
+#crash-details{margin:0 0 .7vh;font:400 clamp(11px,1.67vh,18px)/1.25 Arial,system-ui,sans-serif;color:rgba(255,255,255,.77)}
+.crash-car{display:flex;align-items:center;gap:1.1vw;margin:2.55vh 0 11.2vh;font:400 clamp(12px,1.95vh,20px)/1.3 Arial,system-ui,sans-serif;color:rgba(255,255,255,.73)}
+.crash-car [data-active-vehicle]{color:#e29074}
+.crash-car span+span{border-left:1px solid rgba(255,255,255,.2);padding-left:1.1vw}
+.crash-actions{display:flex;flex-wrap:wrap;align-items:center;gap:0;}
+.crash-actions button{position:relative;min-height:44px;display:inline-flex;align-items:center;gap:.45em;background:none;color:rgba(255,255,255,.75);border:0;border-radius:0;padding:0 max(1.8vw,15px);font:400 clamp(12px,2.5vh,27px)/1.15 Arial,system-ui,sans-serif;letter-spacing:.01em;text-transform:uppercase;cursor:pointer;text-shadow:inherit;}
+.crash-actions button:first-child{padding-left:0;color:#fff}
+.crash-actions button+button::before{content:"";position:absolute;left:0;top:32%;bottom:32%;width:1px;background:rgba(255,255,255,.18)}
+.crash-actions button:hover{color:#fff;text-decoration:underline;text-underline-offset:.32em}.crash-actions button:focus-visible{color:#fff;outline:none}
+.crash-actions button:focus-visible::after{content:"";position:absolute;left:0;bottom:.48em;width:24px;height:1px;background:#fff}
+.crash-actions button:disabled{opacity:1;cursor:default}
+.crash-actions kbd{font:400 .62em/1 Arial,system-ui,sans-serif;border:0;padding:0;margin:0;min-width:0;opacity:.78;background:none;color:inherit}
+@media (max-width:540px){.crash-result{bottom:calc(env(safe-area-inset-bottom,0px) + 16px)}.crash-car{margin-bottom:6vh}.crash-actions button{flex:0 0 100%;min-height:44px;justify-content:flex-start;padding:0}.crash-actions button+button::before{display:none}}
+@media (max-height:420px) and (orientation:landscape){.crash-car{margin-bottom:4vh}.crash-actions button{min-height:38px}}
+
+/* HUD placement follows the reference's low visual weight, not its branding.
+   Keep touch-drive's established centre cluster and pedal clearances unchanged. */
+body:not(.touch-drive) #top-bar{min-height:26px;padding:1px 3px;gap:8px;background:linear-gradient(90deg,rgba(8,12,16,.20),transparent)}
+body:not(.touch-drive) #distance{padding-left:8px;border-color:#e8e4de38}
+body:not(.touch-drive) #vehicle-label{font-size:11px}
+body:not(.touch-drive) #surface{font-size:9px}
+body:not(.touch-drive) #cluster{left:0;right:auto;justify-content:flex-start;gap:12px;width:clamp(164px,16vw,224px);padding:0 0 19px}
+body:not(.touch-drive) #cluster::before{inset:-8px -15px -8px -10px;background:radial-gradient(ellipse at 28% 75%,rgba(4,8,12,.42),transparent 80%)}
+#gear-ring svg{display:none}
+body:not(.touch-drive) #gear-ring{position:relative;width:36px;height:36px;border:0;background:none;color:white}
+body:not(.touch-drive) #gear-ring svg{display:block;position:absolute;inset:0}
+#gear-ring path{stroke-width:1.55;stroke-linecap:round}
+#gear-arc{stroke:#ff835f}
+#gear-arc.redline{stroke:#ff4038;stroke-width:2.5}
+body:not(.touch-drive) #gear{font-size:16px;font-weight:450}
+body:not(.touch-drive) #speed{font:400 clamp(42px,4vw,63px)/1 Arial,sans-serif;letter-spacing:-.05em}
+body:not(.touch-drive) #unit{font-size:10px;letter-spacing:.13em;text-transform:uppercase;font-weight:400}
+body:not(.touch-drive) #tach{left:48px;right:8px}
+body:not(.touch-drive) #tach svg{display:none}
+body:not(.touch-drive) #revs{margin:0;font-size:9px;color:#c5c6c6;font-weight:400}
+body:not(.touch-drive) .cabin-telltales{left:0;right:auto;bottom:calc(100% + 3px)}
+body:not(.touch-drive) #drift-box{bottom:19px;border-right:0;padding-right:0}
+body:not(.touch-drive) #drift-label{color:#ff997e;letter-spacing:.19em;font-size:10px}
+body:not(.touch-drive) #drift-stats{margin-top:2px;font-size:17px;font-weight:450}
+body:not(.touch-drive) #help{left:50%;transform:translateX(-50%);bottom:2px;max-width:calc(100% - 340px);justify-content:center;width:max-content;background:transparent}
+body:not(.touch-drive) #help.rolling{visibility:hidden}
+body:not(.touch-drive) #hud[data-mode=drift]{inset:clamp(14px,3.5vh,40px) clamp(18px,3.5vw,68px)}
+#hud[data-mode=drift] #top-bar{padding:0;gap:10px;background:none;border-radius:0;font-weight:450;white-space:nowrap}
+#hud[data-mode=drift] :is(#vehicle-label,.nd-mark,#surface:not(.warn)){display:none}
+#hud[data-mode=drift] #distance{border:0;padding:0;font-size:15px}
+#run-time{color:#e1e4e6;order:5;margin-left:auto}
+#run-score{width:fit-content;padding-top:5px;font-weight:450}
+#run-best{color:#c6cace;text-transform:uppercase;letter-spacing:.095em;font-size:9px}
+#run-points{margin-top:5px;font-size:15px}
+#run-combo{margin-top:1px;color:#ffc17d;font-size:13px;font-weight:600}
+#run-fps{position:absolute;right:0;top:36px;font-weight:450;color:#e4e7e8}
+body[data-drift-hud=off] #run-score{display:none}
+body:not(.touch-drive) #hud[data-mode=drift] #top-bar{min-width:214px;padding-bottom:6px;border-bottom:1px solid #fff4}
+body:not(.touch-drive) #hud[data-mode=drift] #help span:nth-child(n+5){display:none}
+body:not(.touch-drive) #hud[data-mode=drift] #help{bottom:19px}
+body:not(.touch-drive) #hud[data-mode=drift] #revs{position:absolute;clip-path:inset(50%)}
+.touch-drive #run-score{padding-top:2px}
+.touch-drive #run-points{margin:0;font-size:12px}
+.touch-drive :is(#run-best,#run-fps){display:none}
+@media(max-width:740px){
+  #run-fps,#run-best{display:none}
+  #hud[data-mode=drift] #distance{font-size:12px}
+  #hud[data-mode=drift] #run-time{font-size:11px}
+  body:not(.touch-drive) #hud[data-mode=drift] #top-bar{min-width:138px}
+  #hud[data-mode=drift] #surface{display:none}
+}
+@media(prefers-reduced-motion:reduce){#gear-arc{transition:none}}
+#turn-hint{background:rgba(9,12,15,.36);border-left-color:#eaa96c90;padding:3px 8px 4px 6px}
+#turn-hint[data-level=amber]{background:rgba(57,30,10,.64);border-left-color:#ffc17e}
+#turn-hint[data-level=amber] #turn-arrow{color:#ffc17e}
+#turn-hint[data-level=red]{background:rgba(76,15,11,.70);border-left-color:#ff6b53}
+#turn-hint[data-level=red] :is(#turn-arrow,#turn-speed){color:#ff997e}
+
+/* The real collision modal is available immediately, but the short authored
+   post-impact reaction reveals its tint and text only as the driver slumps. */
+#drive-crash[data-reaction=on]{opacity:var(--crash-alpha,0)}
+#drive-crash[data-reaction=on]::backdrop{opacity:var(--crash-alpha,0)}

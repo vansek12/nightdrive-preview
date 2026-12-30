@@ -1,0 +1,396 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <link rel="icon" href="data:,">
+  <title>Night Drive</title>
+  <link rel="stylesheet" href="css/style.css?v=32">
+  <link rel="stylesheet" href="css/mobile.css?v=6">
+  <link rel="stylesheet" href="css/settings.css?v=7">
+  <link rel="stylesheet" href="css/music-player.css?v=2">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three-r188/build/three.webgpu.js",
+        "three/webgpu": "./vendor/three-r188/build/three.webgpu.js",
+        "three/tsl": "./vendor/three-r188/build/three.tsl.js",
+        "three/addons/": "./vendor/three-r188/examples/jsm/"
+      }
+    }
+  </script>
+  <!-- All profiles use the same local Three module graph. Issue these fetches
+       during HTML parsing instead of waiting for main -> session -> renderer. -->
+  <link rel="modulepreload" href="./vendor/three-r188/build/three.webgpu.js">
+  <link rel="modulepreload" href="./vendor/three-r188/build/three.core.js">
+  <link rel="modulepreload" href="./vendor/three-r188/build/three.nodes.js">
+  <link rel="modulepreload" href="./vendor/three-r188/build/three.tsl.js">
+</head>
+<body>
+  <div id="frost"></div>
+  <div id="hud">
+    <div id="top-bar">
+      <i class="nd-mark" aria-hidden="true"></i>
+      <div id="vehicle-label" data-active-vehicle aria-label="Автомобиль">M2 F87</div>
+      <div id="distance">∞ 0 м</div>
+      <span id="run-time" hidden>0:00.00</span>
+      <div id="surface">СНЕГ</div>
+      <div id="sound-state">ЗВУК</div>
+    </div>
+    <div id="run-score" hidden>
+      <div id="run-best"></div>
+      <div id="run-points"></div>
+      <div id="run-combo"></div>
+    </div>
+    <div id="run-fps" hidden></div>
+    <div id="turn-hint" hidden>
+      <span id="turn-arrow">↱</span>
+      <div id="turn-text">
+        <div id="turn-dir">Прямо</div>
+        <div id="turn-speed">≈ — км/ч</div>
+      </div>
+    </div>
+    <div id="cluster">
+      <div class="cabin-telltales"><span data-cabin-signals aria-hidden="true"></span><span data-cabin-engine role="status"></span></div>
+      <div id="tach">
+        <svg viewBox="0 0 220 9" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 5H220" class="track"/>
+          <path d="M0 5H220" id="rpm-arc" pathLength="106.8" class="arc"/>
+        </svg><div id="revs"></div><span id="stability"></span>
+      </div>
+      <div id="gear-ring">
+        <svg viewBox="0 0 36 36" aria-hidden="true">
+          <path d="M7 29A15.56 15.56 0 1 1 29 29" class="track"/>
+          <path d="M7 29A15.56 15.56 0 1 1 29 29" pathLength="106.8" id="gear-arc" class="arc"/>
+        </svg>
+        <span id="gear">1</span>
+      </div>
+      <div id="speed-wrap">
+        <span id="speed">0</span>
+        <span id="unit">км/ч</span>
+      </div>
+    </div>
+    <div id="drift-box">
+      <div id="drift-label">ЗАНОС</div>
+      <div id="drift-stats">0° · 0.0 м</div>
+      <div id="drive-mode-detail" hidden></div>
+      <div id="drive-mode-record" hidden></div>
+    </div>
+    <div id="help">
+      <span><kbd data-driver-key="KeyW">W</kbd>газ</span>
+      <span><kbd data-driver-key="KeyS">S</kbd>тормоз</span>
+      <span><kbd data-driver-key="KeyA">A</kbd><kbd data-driver-key="KeyD">D</kbd>руль</span>
+      <span><kbd data-driver-key="Space">Пробел</kbd>ручник</span>
+      <span><kbd data-driver-key="KeyR">R</kbd>сброс</span>
+      <span><kbd data-driver-key="KeyF">F</kbd>свет</span>
+      <span><kbd data-driver-key="KeyC">C</kbd>камера</span>
+      <span><kbd data-driver-key="KeyH">H</kbd>интерфейс</span>
+    </div>
+  </div>
+  <dialog id="drive-crash" aria-labelledby="crash-heading" aria-describedby="crash-details" hidden>
+    <div class="crash-result"><p id="crash-details" data-crash-details></p><h2 id="crash-heading">УДАР В ДЕРЕВО</h2>
+      <p class="crash-car"><span data-active-vehicle>M2 F87</span><span data-crash-speed></span></p>
+      <div class="crash-actions"><button type="button" data-crash-retry aria-keyshortcuts="T Enter" autofocus>Повторить поворот <kbd>T</kbd></button><button type="button" data-crash-start aria-keyshortcuts="R">На старт <kbd>R</kbd></button><button type="button" data-crash-menu aria-keyshortcuts="Q">Главное меню <kbd>Q</kbd></button></div>
+    </div>
+  </dialog>
+  <section id="touch-controls" aria-label="Сенсорное управление" hidden>
+    <div class="touch-actions" aria-label="Действия">
+      <button hidden type="button" class="touch-action touch-settings" data-settings-open aria-haspopup="dialog" aria-controls="drive-settings" aria-expanded="false" aria-label="Открыть настройки" title="Настройки (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3m5 0h8M4 17h8m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg><span>Меню</span></button>
+      <button type="button" class="touch-action" data-drive-action="camera" aria-label="Вид снаружи" aria-pressed="false" title="Камера">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="14" height="12" rx="2"/><path d="m17 10 4-2v8l-4-2"/></svg><span>Вид</span>
+      </button>
+      <button type="button" class="touch-action" data-drive-action="lights" aria-label="Дальний свет" aria-pressed="false" title="Фары">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5c6 0 9 2 9 7s-3 7-9 7zM3 7h6M3 12h6M3 17h6"/></svg><span>Свет</span>
+      </button>
+      <button type="button" class="touch-action" data-drive-action="sound" aria-label="Выключить звук" aria-pressed="false" title="Звук">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4h4l5 4V6l-5 4H3zm12-2a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg><span class="touch-muted-mark" aria-hidden="true"></span><span>Звук</span>
+      </button>
+      <button type="button" class="touch-action touch-fullscreen" data-drive-action="fullscreen" aria-label="Во весь экран" aria-pressed="false" title="Во весь экран">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="fs-enter" d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/><path class="fs-exit" d="M10 4v6H4m16 0h-6V4m0 16v-6h6M4 14h6v6"/></svg><span data-fullscreen-label>Экран</span>
+      </button>
+      <button type="button" class="touch-action" data-drive-action="reset" aria-label="Вернуть автомобиль на дорогу" title="Сброс на дороге">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.5 7M3 4v7h7"/></svg><span>Сброс</span>
+      </button>
+    </div>
+    <p class="touch-notice" data-touch-notice role="status" aria-live="polite"></p>
+    <div id="touch-gears" class="touch-gears" aria-label="Ручная коробка передач" hidden><button type="button" class="touch-action" data-drive-action="shiftDown" aria-label="Передача ниже">−</button><button type="button" class="touch-action" data-drive-action="shiftUp" aria-label="Передача выше">+</button></div>
+    <div class="touch-wheel">
+      <div class="touch-label" aria-hidden="true">РУЛЬ <span>↔</span></div>
+      <div class="touch-steering" data-drive-input="steering" role="slider" tabindex="0"
+           aria-label="Руль: влево и вправо" aria-orientation="horizontal"
+           aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+        <span class="touch-wheel-track" aria-hidden="true"><i></i><i></i><i></i></span>
+        <span class="touch-wheel-thumb" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="16" cy="16" r="13"/><circle cx="16" cy="16" r="3.3"/><path d="M4.6 12.5h8.2m6.4 0h8.2M16 19.3v9.2"/>
+          </svg>
+        </span>
+      </div>
+    </div>
+    <div class="touch-drive-pedals" aria-label="Педали">
+      <button type="button" class="touch-pedal touch-handbrake" data-drive-input="handbrake">
+        <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M7.5 14.5V7h4a2.1 2.1 0 0 1 0 4H7.5M2 5l1-1m16 0 1 1M2 17l1 1m16 0 1-1"/></svg><span>Ручник</span>
+      </button>
+      <button type="button" class="touch-pedal touch-brake" data-drive-input="brake" aria-label="Тормоз и задний ход">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg><span>Тормоз <small>R</small></span>
+      </button>
+      <button type="button" class="touch-pedal touch-throttle" data-drive-input="throttle" aria-label="Газ">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 14 4-7 4 7m-8 5 4-7 4 7"/></svg><span>Газ</span>
+      </button>
+    </div>
+  </section>
+  <button hidden type="button" class="settings-launch" data-settings-open aria-haspopup="dialog" aria-controls="drive-settings" aria-expanded="false" aria-label="Открыть настройки" title="Настройки (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h3m5 0h8M4 17h8m5 0h3"/><circle cx="9.5" cy="7" r="2.5"/><circle cx="14.5" cy="17" r="2.5"/></svg><span>Меню</span><kbd>Esc</kbd></button>
+  <dialog id="drive-music" aria-labelledby="music-heading">
+  <div class="music-frame">
+    <header class="music-header"><h2 id="music-heading"><strong>NightDrive</strong><small> AUDIO</small></h2><button type="button" class="music-close" data-music-close aria-label="Закрыть плеер">×</button></header>
+    <div class="music-columns">
+      <section class="music-left" aria-label="Музыкальный плеер">
+        <div class="music-section-meta"><span>Сейчас играет</span><span data-music-count>01 / 01</span></div>
+        <div class="music-title" data-music-title>Нет трека</div>
+        <div class="music-progress"><input data-music-seek type="range" min="0" max="0" step=".1" value="0" aria-label="Позиция трека" disabled><span data-music-time>0:00 / 0:00</span></div>
+        <div class="music-transport">
+          <button type="button" data-music-prev aria-label="Предыдущий трек">⏮</button><button type="button" data-music-play aria-label="Воспроизвести" aria-pressed="false">▶</button><button type="button" data-music-next aria-label="Следующий трек">⏭</button>
+          <label class="music-volume">Громкость <input data-music-pref="musicVolume" type="range" min="0" max="100" step="1" aria-label="Громкость музыки"><output data-music-value="musicVolume">58%</output></label>
+        </div>
+        <div class="music-subhead"><span>▣ Сабвуфер в багажнике</span><div class="music-meter" data-music-meter aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="music-horizontal">
+          <label>Мощность <input data-music-pref="subwoofer" type="range" min="0" max="100" step="5"><output data-music-value="subwoofer">60%</output></label>
+          <label>Дребезг <input data-music-pref="musicRattle" type="range" min="0" max="100" step="1"><output data-music-value="musicRattle">24%</output></label>
+          <label>Отклик <input data-music-pref="musicResponse" type="range" min="0" max="100" step="1"><output data-music-value="musicResponse">50%</output></label>
+          <label>Срез <input data-music-pref="subCutoff" type="range" min="50" max="140" step="1"><output data-music-value="subCutoff">88 Гц</output></label>
+        </div>
+        <div class="music-library-head"><button type="button" data-music-add>＋ Добавить музыку</button><input data-music-file type="file" accept="audio/*,.mp3,.flac,.wav,.ogg,.m4a,.aac,.opus" multiple hidden aria-label="Выбрать локальные аудиофайлы"></div>
+        <p class="music-muted">Выбери MP3, FLAC, WAV или OGG. Можно сразу несколько.</p>
+        <div class="music-playlist-options"><span>Плейлист</span><label>Повтор <select data-music-pref="musicRepeat"><option value="all">весь список</option><option value="one">один трек</option><option value="off">выкл.</option></select></label></div>
+        <ol class="music-tracklist" data-music-list aria-label="Плейлист"></ol>
+        <p class="music-error" data-music-error role="status"></p><p class="music-muted" data-music-storage role="status">Загрузка плейлиста…</p>
+        <p class="music-muted">K Пуск и пауза · [ ] Треки · O Закрыть</p>
+      </section>
+      <section class="music-right" aria-label="Настройка звука">
+        <div class="music-section-meta"><strong>Звук в салоне</strong><button type="button" data-music-flat>Без обработки</button></div>
+        <div class="music-presets"><button type="button" data-music-driver>Место водителя</button><button type="button" data-music-custom disabled>Мой пресет</button></div>
+        <div class="music-section-meta music-eq-title"><span>Эквалайзер</span><span>дБ</span></div>
+        <div class="music-equalizer">
+          <label class="music-band"><output data-music-value="eq80">0</output><input type="range" data-music-pref="eq80" min="-12" max="12" step=".5" aria-label="80 Гц"><span>80 Гц</span></label>
+          <label class="music-band"><output data-music-value="eq250">0</output><input type="range" data-music-pref="eq250" min="-12" max="12" step=".5" aria-label="250 Гц"><span>250 Гц</span></label>
+          <label class="music-band"><output data-music-value="eq1000">0</output><input type="range" data-music-pref="eq1000" min="-12" max="12" step=".5" aria-label="1 кГц"><span>1 кГц</span></label>
+          <label class="music-band"><output data-music-value="eq3150">0</output><input type="range" data-music-pref="eq3150" min="-12" max="12" step=".5" aria-label="3,15 кГц"><span>3,15 кГц</span></label>
+          <label class="music-band"><output data-music-value="eq10000">0</output><input type="range" data-music-pref="eq10000" min="-12" max="12" step=".5" aria-label="10 кГц"><span>10 кГц</span></label>
+        </div>
+        <div class="music-section-meta"><span>Акустика салона</span></div>
+        <div class="music-horizontal">
+          <label>Резонанс <input data-music-pref="musicResonance" type="range" min="0" max="100" step="1"><output data-music-value="musicResonance">45%</output></label>
+          <label>Отражения <input data-music-pref="musicReflection" type="range" min="0" max="100" step="1"><output data-music-value="musicReflection">32%</output></label>
+          <label>Перед / зад <input data-music-pref="musicFader" type="range" min="-100" max="100" step="5"><output data-music-value="musicFader">50 / 50</output></label>
+          <label>Баланс <input data-music-pref="musicBalance" type="range" min="-100" max="100" step="5"><output data-music-value="musicBalance">Центр</output></label>
+        </div>
+        <label class="music-vibration"><input type="checkbox" data-music-pref="musicVibration" checked> Вибрация салона от музыки</label>
+        <button type="button" class="music-save" data-music-save>Сохранить как мой пресет</button>
+        <p class="music-muted" data-music-preset-status>Изменяй звук во время воспроизведения.</p>
+      </section>
+    </div>
+  </div>
+</dialog>
+  <dialog id="drive-interrupted" aria-labelledby="nd-interrupt-title" aria-describedby="nd-interrupt-reason"><small>NIGHTDRIVE / ЗАЕЗД</small><h2 id="nd-interrupt-title">Поездка на паузе</h2><p id="nd-interrupt-reason" data-pause-reason></p><button type="button" data-drive-resume autofocus>Продолжить заезд →</button></dialog>
+  <dialog id="drive-settings" aria-labelledby="settings-title" aria-describedby="settings-subtitle">
+    <div class="set-frame">
+      <header class="set-head"><div class="set-brand"><i class="nd-mark"></i>NIGHT<span>DRIVE</span></div>
+        <div class="set-active"><span data-active-vehicle-badge>F87</span> <b>/</b> <span data-garage-current>BMW M2 Competition F87</span></div><button type="button" class="set-close" data-settings-close aria-label="Закрыть настройки">×</button></header>
+      <div class="set-title"><h1 id="settings-title">Пауза</h1><p id="settings-subtitle">Настройки заезда</p></div>
+      <aside class="showroom" data-showroom data-model="m2">
+        <div class="studio"><div class="model-render"></div></div>
+        <div class="spec"><small>В заезде</small><strong>BMW M2 Competition F87</strong><p>3,0 л · R6</p></div>
+      </aside>
+      <div class="set-body"><nav class="set-tabs" role="tablist" aria-label="Разделы настроек"><button type="button" role="tab" id="settings-tab-vehicle" aria-controls="settings-vehicle" aria-selected="false" tabindex="-1" data-tab="vehicle"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 6 5h12l3 6v8h-3v-2H6v2H3zM3 11h18M6 14h2m8 0h2"/></svg><span>Гараж</span></button><button type="button" role="tab" id="settings-tab-graphics" aria-controls="settings-graphics" aria-selected="true" tabindex="0" data-tab="graphics"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="1"/><path d="M12 17v3m-5 0h10"/></svg><span>Графика</span></button><button type="button" role="tab" id="settings-tab-audio" aria-controls="settings-audio" aria-selected="false" tabindex="-1" data-tab="audio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h4l5-4v14l-5-4H3zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg><span>Звук</span></button><button type="button" role="tab" id="settings-tab-camera" aria-controls="settings-camera" aria-selected="false" tabindex="-1" data-tab="camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="13" rx="2"/><circle cx="12" cy="13" r="4"/><path d="m7 7 2-3h6l2 3"/></svg><span>Камера</span></button><button type="button" role="tab" id="settings-tab-controls" aria-controls="settings-controls" aria-selected="false" tabindex="-1" data-tab="controls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="2"/><path d="M3 10h6l1 1m4 0 1-1h6m-9 4v7"/></svg><span>Управление</span></button></nav>
+        <div class="settings-scroll">
+          <section class="set-pane" data-pane="vehicle" id="settings-vehicle" role="tabpanel" aria-labelledby="settings-tab-vehicle" hidden>
+            <div class="set-category"><span>01 / 05</span><h2>Гараж</h2><p>Выберите машину для следующего заезда.</p></div>
+            
+            <div class="set-row garage-select"><div class="set-copy"><label for="nd-set-vehicle">Автомобиль</label><p id="nd-help-vehicle" data-garage-engine>3,0 л · R6</p></div>
+              <div class="set-control"><select id="nd-set-vehicle" data-pref="vehicle" aria-describedby="nd-help-vehicle garage-help"><option value="m5">BMW M5 E60</option><option value="m2" selected>BMW M2 Competition F87</option></select></div>
+            </div>
+            <div class="garage-action"><p id="garage-help">При смене машины поездка начнётся заново. Настройки сохранятся.</p><button class="set-resume" data-vehicle-apply type="button" disabled>Начать заезд на M2 F87</button></div>
+            
+            <div class="set-row"><div class="set-copy"><label for="nd-set-routeSeed">Код дороги</label><p id="nd-help-routeSeed">Применится при следующей новой поездке. Один и тот же код создаёт тот же лес и дорогу. Пустое поле оставляет исходную трассу.</p></div><div class="set-control"><input id="nd-set-routeSeed" type="text" data-pref="routeSeed" maxlength="48" autocomplete="off" placeholder="Исходная дорога" aria-describedby="nd-help-routeSeed"/></div></div>
+            
+            <div class="set-row"><div class="set-copy"><strong>Личный зачёт</strong><p data-drive-records>Рекорды сохраняются только на этом устройстве.</p></div><div class="set-control"><button type="button" class="driver-bind" data-arcade-practice>Проверить аркаду на маршруте 1012</button></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-gameMode">Режим поездки</label><p id="nd-help-gameMode">Свободная езда без очков, дрифт с личным зачётом, заезд на время 1 км или тренировка без рекордов.</p></div><div class="set-control"><select id="nd-set-gameMode" data-pref="gameMode" aria-describedby="nd-help-gameMode"><option value="free">Свободная</option><option value="drift">Дрифт</option><option value="timeTrial">На время</option><option value="training">Тренировка</option></select></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-routeMode">Маршрут</label><p id="nd-help-routeMode">По умолчанию дорога бесконечна. Точка отсчитывается вдоль дороги от текущего места. После неё можно ехать дальше.</p></div><div class="set-control"><select id="nd-set-routeMode" data-pref="routeMode" aria-describedby="nd-help-routeMode"><option value="endless">Свободная езда</option><option value="trip5">До точки · 5 км</option><option value="trip15">До точки · 15 км</option></select></div></div>
+            
+            <div class="set-row"><div class="set-copy"><label for="nd-set-trafficMode">Встречные машины</label><p id="nd-help-trafficMode">Встречаются за поворотами, держатся своей полосы. Отключение не убирает машину у вас на глазах.</p></div><div class="set-control"><select id="nd-set-trafficMode" data-pref="trafficMode" aria-describedby="nd-help-trafficMode"><option value="off">Без трафика</option><option value="rare">Редкие</option><option value="regular">Обычные</option></select></div></div>
+            
+            <div class="set-row"><div class="set-copy"><label for="nd-set-weatherMode">Интенсивность снега</label><p id="nd-help-weatherMode">Меняет осадки и видимость плавно. Уже лежащий снег не исчезает.</p></div><div class="set-control"><select id="nd-set-weatherMode" data-pref="weatherMode" aria-describedby="nd-help-weatherMode"><option value="auto">По погоде</option><option value="lighter">Меньше снегопада</option><option value="heavier">Больше снегопада</option></select></div></div>
+            
+            <div class="set-row"><div class="set-copy"><label for="nd-set-nightMode">Время суток</label><p id="nd-help-nightMode">Освещение и адаптация глаза меняются плавно. Один цикл от ночи через рассвет обратно длится 36 минут игрового времени.</p></div><div class="set-control"><select id="nd-set-nightMode" data-pref="nightMode" aria-describedby="nd-help-nightMode"><option value="night">Постоянная ночь</option><option value="dawn">Рассвет</option><option value="cycle">Ночь и рассвет</option></select></div></div>
+            <div class="garage-action"><p id="new-trip-help">Сбросить место, пройденный путь и состояние снега этой машины, оставив настройки. Нажмите повторно для подтверждения.</p><button class="set-resume" data-trip-new type="button" aria-describedby="new-trip-help" disabled>Новая поездка</button></div>
+            <p class="garage-credits" data-trip-status role="status">Проверяем сохранение поездки.</p>
+            <p class="garage-credits" data-vehicle-credits>Модель M2: <a href="https://sketchfab.com/3d-models/2019-bmw-m2-competition-e43741a793da4e3f8e9747e31a1a8ff6" target="_blank" rel="noopener noreferrer">Ddiaz Design</a>, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>. Адаптация для NightDrive.</p>
+      <p class="garage-credits">Некоммерческий публичный тест NightDrive. Независимый проект, не связан с BMW или Rave34. <a href="./CREDITS.txt" target="_blank" rel="noopener noreferrer">Авторы, лицензии и ограничения.</a> Модель E60 — <a href="https://sketchfab.com/3d-models/2009-bmw-m5-e60-cf06f6e9cdd74b1687e313c12ef8b529" target="_blank" rel="noopener noreferrer">OUTPISTON</a>, <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC-SA 4.0</a>.</p>
+      <p class="garage-credits">Модель рук: <a href="https://sketchfab.com/3d-models/hand-a43c9c9059b24e2aa4af08d1a76f0916" target="_blank" rel="noopener noreferrer">hand — kevinruiz</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>. Адаптация геометрии, анимации и текстур для NightDrive.</p>
+          </section>
+          <section class="set-pane" data-pane="graphics" id="settings-graphics" role="tabpanel" aria-labelledby="settings-tab-graphics" ><div class="set-category"><span>02 / 05</span><h2>Графика</h2><p>Детализация леса, света и снега.</p></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-quality">Профиль качества</label><p id="nd-help-quality">Авто подстраивается под устройство. Фиксированный профиль сохраняет выбранную детализацию.</p></div><div class="set-control"><select id="nd-set-quality" data-pref="quality" aria-describedby="nd-help-quality"><option value="auto">Авто</option><option value="eco">Экономный</option><option value="balanced">Баланс</option><option value="high">Высокий</option></select></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-renderScale">Масштаб рендера</label><p id="nd-help-renderScale">Разрешение 3D относительно лимита профиля. Интерфейс остаётся чётким.</p></div><div class="set-control"><div class="set-range"><input type="range" id="nd-set-renderScale" data-pref="renderScale" aria-describedby="nd-help-renderScale" min="60" max="100" step="5" value="100"/><output for="nd-set-renderScale" data-value="renderScale">100%</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-ao">Контактные тени</label><p data-ao-help id="nd-help-ao">Затемнение в местах соприкосновения объектов.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-ao" data-pref="ao" aria-describedby="nd-help-ao"/></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-bloom">Свечение оптики</label><p id="nd-help-bloom">Мягкие ореолы ярких фар и приборов. В экономном профиле отключено.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-bloom" data-pref="bloom" aria-describedby="nd-help-bloom"/></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-motionBlur">Размытие скорости</label><p id="nd-help-motionBlur">Короткий шлейф движущихся деталей за стеклом. В экономном профиле отключено.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-motionBlur" data-pref="motionBlur" aria-describedby="nd-help-motionBlur"/></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-filmGrain">Плёночное зерно</label><p id="nd-help-filmGrain">Тонкая текстура изображения в тёмных сценах. В экономном профиле отключена.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-filmGrain" data-pref="filmGrain" aria-describedby="nd-help-filmGrain"/></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-vignette">Виньетка</label><p id="nd-help-vignette">Мягкое затемнение по краям кадра. В экономном профиле отключено.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-vignette" data-pref="vignette" aria-describedby="nd-help-vignette"/></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-dither">Дизеринг</label><p id="nd-help-dither">Сглаживает ступеньки в тёмных градиентах. В экономном профиле отключён.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-dither" data-pref="dither" aria-describedby="nd-help-dither"/></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-mirrors">Отражения в зеркалах</label><p id="nd-help-mirrors">Живой вид назад из салона. В экономном профиле отключено.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-mirrors" data-pref="mirrors" aria-describedby="nd-help-mirrors"/></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-colorGrade">Цветокоррекция ночи</label><p id="nd-help-colorGrade">Согласует холодную ночную среду и тёплые источники света.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-colorGrade" data-pref="colorGrade" aria-describedby="nd-help-colorGrade"/></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-edgeAA">Сглаживание контуров</label><p id="nd-help-edgeAA">Уменьшает ступеньки на геометрии, сохраняя чёткость салона.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-edgeAA" data-pref="edgeAA" aria-describedby="nd-help-edgeAA"/></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-lensEffects">Оптика объектива</label><p id="nd-help-lensEffects">Лёгкое цветовое смещение у края кадра. Работает только в высоком качестве.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-lensEffects" data-pref="lensEffects" aria-describedby="nd-help-lensEffects"/></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-glassFrost">Запотевание и наледь</label><p id="nd-help-glassFrost">Постепенное запотевание и обмерзание стёкол. Можно отключить для лучшей видимости; капли, дворники и физика обогрева останутся.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-glassFrost" data-pref="glassFrost" aria-describedby="nd-help-glassFrost"/></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-smaa">Сглаживание SMAA 1x</label><p id="nd-help-smaa">Более точное морфологическое сглаживание контуров. При недостатке ресурсов используется прежнее сглаживание. Требуется включить сглаживание контуров.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-smaa" data-pref="smaa" aria-describedby="nd-help-smaa"/></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-adaptiveExposure">Плавная адаптация экспозиции</label><p id="nd-help-adaptiveExposure">Небольшая коррекция экспозиции по фактической освещённости в центре кадра. Доступна вне экономного профиля; по умолчанию сохраняется исходная экспозиция.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-adaptiveExposure" data-pref="adaptiveExposure" aria-describedby="nd-help-adaptiveExposure"/></div></div><div class="set-metrics"><span class="meter-dot"></span><div><small>АКТИВНЫЙ РЕНДЕР</small><p data-display-status>Ожидание данных</p></div></div></section>
+          <section class="set-pane" data-pane="audio" id="settings-audio" role="tabpanel" aria-labelledby="settings-tab-audio" hidden><div class="set-category"><span>03 / 05</span><h2>Звук</h2><p>Громкость салона и дороги после возврата в заезд.</p></div>
+            <div class="set-row nd-radio">
+              <div class="set-copy"><strong id="nd-track" role="status">Нет трека</strong><p>K — пуск и пауза. O — музыкальный плеер. Выбранные локальные файлы сохраняются в плейлисте этого браузера и не отправляются в сеть.</p></div>
+              <div class="set-control cabin-switches">
+                <button type="button" id="nd-play" aria-pressed="false">Включить</button>
+                <button type="button" id="nd-choose">Выбрать треки</button>
+                <button type="button" id="nd-demo" hidden>Демо недоступно</button>
+                <button type="button" id="nd-append">Добавить треки</button>
+                <input type="file" id="nd-file" accept="audio/*,.mp3,.flac,.wav,.ogg,.m4a" multiple hidden aria-label="Выбрать треки">
+                <button type="button" id="nd-prev" aria-label="Предыдущий трек">‹</button><button type="button" id="nd-next" aria-label="Следующий трек">›</button>
+                <label class="nd-playlist-label" for="nd-playlist">Плейлист</label><select id="nd-playlist" aria-label="Плейлист"></select>
+                <label class="nd-playlist-label" for="nd-seek">Позиция</label><input id="nd-seek" type="range" step="0.25" min="0" max="0" value="0" aria-label="Позиция трека" disabled><output id="nd-track-time" for="nd-seek">—</output>
+              </div>
+            </div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-musicVolume">Музыка</label><p>Снаружи звук приглушён стёклами.</p></div>
+              <div class="set-control"><div class="set-range"><input type="range" min="0" max="100" step="1" id="nd-set-musicVolume" data-pref="musicVolume"><output for="nd-set-musicVolume" data-value="musicVolume">58%</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-subwoofer">Сабвуфер</label><p>Бас и вибрация в салоне. На нуле остаются только основные динамики.</p></div>
+              <div class="set-control"><div class="set-range"><input type="range" min="0" max="100" step="5" id="nd-set-subwoofer" data-pref="subwoofer"><output for="nd-set-subwoofer" data-value="subwoofer">60%</output></div></div></div>
+                        <div class="set-row"><div class="set-copy"><label for="nd-set-musicRattle">Дребезг сабвуфера</label><p>Дополнительная окраска баса и дрожание отделки.</p></div><div class="set-control"><div class="set-range"><input type="range" min="0" max="100" step="1" id="nd-set-musicRattle" data-pref="musicRattle" value="24"><output for="nd-set-musicRattle" data-value="musicRattle">24%</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-musicResponse">Отклик сабвуфера</label><p>Скорость реакции и затухания визуальной вибрации.</p></div><div class="set-control"><div class="set-range"><input type="range" min="0" max="100" step="1" id="nd-set-musicResponse" data-pref="musicResponse" value="50"><output for="nd-set-musicResponse" data-value="musicResponse">50%</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-musicResonance">Резонанс салона</label><p>Низкочастотный резонанс закрытого салона.</p></div><div class="set-control"><div class="set-range"><input type="range" min="0" max="100" step="1" id="nd-set-musicResonance" data-pref="musicResonance" value="45"><output for="nd-set-musicResonance" data-value="musicResonance">45%</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-musicReflection">Отражения салона</label><p>Громкость короткого отражения от задней части салона.</p></div><div class="set-control"><div class="set-range"><input type="range" min="0" max="100" step="1" id="nd-set-musicReflection" data-pref="musicReflection" value="32"><output for="nd-set-musicReflection" data-value="musicReflection">32%</output></div></div></div>
+<div class="set-row"><div class="set-copy"><label for="nd-set-eq80">80 Гц</label><p id="nd-help-eq80">Уровень полосы эквалайзера.</p></div><div class="set-control"><div class="set-range"><input type="range" min="-12" max="12" step=".5" value="0" id="nd-set-eq80" data-pref="eq80" aria-describedby="nd-help-eq80"><output for="nd-set-eq80" data-value="eq80">0 дБ</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-eq250">250 Гц</label><p id="nd-help-eq250">Уровень полосы эквалайзера.</p></div><div class="set-control"><div class="set-range"><input type="range" min="-12" max="12" step=".5" value="0" id="nd-set-eq250" data-pref="eq250" aria-describedby="nd-help-eq250"><output for="nd-set-eq250" data-value="eq250">0 дБ</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-eq1000">1 кГц</label><p id="nd-help-eq1000">Уровень полосы эквалайзера.</p></div><div class="set-control"><div class="set-range"><input type="range" min="-12" max="12" step=".5" value="0" id="nd-set-eq1000" data-pref="eq1000" aria-describedby="nd-help-eq1000"><output for="nd-set-eq1000" data-value="eq1000">0 дБ</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-eq3150">3,15 кГц</label><p id="nd-help-eq3150">Уровень полосы эквалайзера.</p></div><div class="set-control"><div class="set-range"><input type="range" min="-12" max="12" step=".5" value="0" id="nd-set-eq3150" data-pref="eq3150" aria-describedby="nd-help-eq3150"><output for="nd-set-eq3150" data-value="eq3150">0 дБ</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-eq10000">10 кГц</label><p id="nd-help-eq10000">Уровень полосы эквалайзера.</p></div><div class="set-control"><div class="set-range"><input type="range" min="-12" max="12" step=".5" value="0" id="nd-set-eq10000" data-pref="eq10000" aria-describedby="nd-help-eq10000"><output for="nd-set-eq10000" data-value="eq10000">0 дБ</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-subCutoff">Частота сабвуфера</label><p id="nd-help-subCutoff">Граница басового канала.</p></div><div class="set-control"><div class="set-range"><input type="range" min="50" max="140" step="1" value="88" id="nd-set-subCutoff" data-pref="subCutoff" aria-describedby="nd-help-subCutoff"><output for="nd-set-subCutoff" data-value="subCutoff">88 Гц</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-musicBalance">Баланс</label><p id="nd-help-musicBalance">− влево, + вправо.</p></div><div class="set-control"><div class="set-range"><input type="range" min="-100" max="100" step="5" value="0" id="nd-set-musicBalance" data-pref="musicBalance" aria-describedby="nd-help-musicBalance"><output for="nd-set-musicBalance" data-value="musicBalance">0%</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-musicFader">Распределение</label><p id="nd-help-musicFader">− передние, + задние динамики.</p></div><div class="set-control"><div class="set-range"><input type="range" min="-100" max="100" step="5" value="0" id="nd-set-musicFader" data-pref="musicFader" aria-describedby="nd-help-musicFader"><output for="nd-set-musicFader" data-value="musicFader">0%</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-musicVibration">Вибрация от музыки</label><p id="nd-help-musicVibration">Мягкая визуальная вибрация баса; громкость не меняется.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-musicVibration" data-pref="musicVibration" aria-describedby="nd-help-musicVibration"></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-musicRepeat">Повтор треков</label><p id="nd-help-musicRepeat">Только для текущего списка.</p></div><div class="set-control"><select id="nd-set-musicRepeat" data-pref="musicRepeat" aria-describedby="nd-help-musicRepeat"><option value="all">Всего списка</option><option value="one">Одного трека</option><option value="off">Выкл.</option></select></div></div>
+
+            <div class="set-row"><div class="set-copy"><label for="nd-set-volume">Общая громкость</label><p id="nd-help-volume">Двигатель, шины и окружение. Системная громкость не меняется.</p></div><div class="set-control"><div class="set-range"><input type="range" id="nd-set-volume" data-pref="volume" aria-describedby="nd-help-volume" min="0" max="100" step="1" value="100"/><output for="nd-set-volume" data-value="volume">100%</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-muted">Без звука</label><p id="nd-help-muted">Клавиатура и кнопка на телефоне меняют тот же параметр.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-muted" data-pref="muted" aria-describedby="nd-help-muted"/></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-forestAmbience">Ночной лес</label><p>Записанный звук леса не входит в публичное демо.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-forestAmbience" data-pref="forestAmbience" disabled/></div></div></section>
+          <section class="set-pane" data-pane="camera" id="settings-camera" role="tabpanel" aria-labelledby="settings-tab-camera" hidden><div class="set-category"><span>04 / 05</span><h2>Камера</h2><p>Положение взгляда и ощущение движения.</p></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-camera">Вид</label><p id="nd-help-camera">Переключается также с клавиатуры или кнопкой «Вид».</p></div><div class="set-control"><select id="nd-set-camera" data-pref="camera" aria-describedby="nd-help-camera"><option value="cockpit">Из салона</option><option value="chase">За машиной</option></select></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-cockpitFov">Обзор из салона</label><p id="nd-help-cockpitFov">Базовый вертикальный угол. На скорости и на узких экранах обзор расширяется.</p></div><div class="set-control"><div class="set-range"><input type="range" id="nd-set-cockpitFov" data-pref="cockpitFov" aria-describedby="nd-help-cockpitFov" min="60" max="90" step="1" value="74"/><output for="nd-set-cockpitFov" data-value="cockpitFov">74°</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-motion">Движение головы</label><p id="nd-help-motion">Вибрации, крен и смещение камеры в салоне. На физику машины не влияет.</p></div><div class="set-control"><div class="set-range"><input type="range" id="nd-set-motion" data-pref="motion" aria-describedby="nd-help-motion" min="0" max="100" step="5" value="100"/><output for="nd-set-motion" data-value="motion">100%</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-mirrorMiddleYaw">Зеркало салона: влево/вправо</label><p id="nd-help-mirrorMiddleYaw">Меняет реальное отражение; оценить угол можно после возврата в игру.</p></div><div class="set-control"><div class="set-range"><input type="range" min="-8" max="8" step="1" value="0" id="nd-set-mirrorMiddleYaw" data-pref="mirrorMiddleYaw" aria-describedby="nd-help-mirrorMiddleYaw"><output for="nd-set-mirrorMiddleYaw" data-value="mirrorMiddleYaw">0°</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-mirrorMiddlePitch">Зеркало салона: вверх/вниз</label><p id="nd-help-mirrorMiddlePitch">Меняет реальное отражение; оценить угол можно после возврата в игру.</p></div><div class="set-control"><div class="set-range"><input type="range" min="-8" max="8" step="1" value="0" id="nd-set-mirrorMiddlePitch" data-pref="mirrorMiddlePitch" aria-describedby="nd-help-mirrorMiddlePitch"><output for="nd-set-mirrorMiddlePitch" data-value="mirrorMiddlePitch">0°</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-mirrorLeftYaw">Левое зеркало: влево/вправо</label><p id="nd-help-mirrorLeftYaw">Меняет реальное отражение; оценить угол можно после возврата в игру.</p></div><div class="set-control"><div class="set-range"><input type="range" min="-8" max="8" step="1" value="0" id="nd-set-mirrorLeftYaw" data-pref="mirrorLeftYaw" aria-describedby="nd-help-mirrorLeftYaw"><output for="nd-set-mirrorLeftYaw" data-value="mirrorLeftYaw">0°</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-mirrorLeftPitch">Левое зеркало: вверх/вниз</label><p id="nd-help-mirrorLeftPitch">Меняет реальное отражение; оценить угол можно после возврата в игру.</p></div><div class="set-control"><div class="set-range"><input type="range" min="-8" max="8" step="1" value="0" id="nd-set-mirrorLeftPitch" data-pref="mirrorLeftPitch" aria-describedby="nd-help-mirrorLeftPitch"><output for="nd-set-mirrorLeftPitch" data-value="mirrorLeftPitch">0°</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-mirrorRightYaw">Правое зеркало: влево/вправо</label><p id="nd-help-mirrorRightYaw">Меняет реальное отражение; оценить угол можно после возврата в игру.</p></div><div class="set-control"><div class="set-range"><input type="range" min="-8" max="8" step="1" value="0" id="nd-set-mirrorRightYaw" data-pref="mirrorRightYaw" aria-describedby="nd-help-mirrorRightYaw"><output for="nd-set-mirrorRightYaw" data-value="mirrorRightYaw">0°</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-mirrorRightPitch">Правое зеркало: вверх/вниз</label><p id="nd-help-mirrorRightPitch">Меняет реальное отражение; оценить угол можно после возврата в игру.</p></div><div class="set-control"><div class="set-range"><input type="range" min="-8" max="8" step="1" value="0" id="nd-set-mirrorRightPitch" data-pref="mirrorRightPitch" aria-describedby="nd-help-mirrorRightPitch"><output for="nd-set-mirrorRightPitch" data-value="mirrorRightPitch">0°</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-reset-mirrors">Положение зеркал</label><p>Вернуть отражения в исходное направление. Другие настройки не изменятся.</p></div><div class="set-control"><button type="button" class="set-reset" id="nd-reset-mirrors" data-mirrors-reset>Сбросить зеркала</button></div></div>
+              <div class="set-row"><div class="set-copy"><label for="nd-set-gloves">Перчатки</label><p>Кожаные водительские перчатки при включённых руках.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-gloves" data-pref="gloves"></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-hands">Руки водителя</label><p id="nd-help-hands">Вид от первого лица.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-hands" data-pref="hands" aria-describedby="nd-help-hands"/></div></div></section>
+          <section class="set-pane" data-pane="controls" id="settings-controls" role="tabpanel" aria-labelledby="settings-tab-controls" hidden><div class="set-category"><span>05 / 05</span><h2>Управление</h2><p>Настройте реакции автомобиля, раскладку и подсказки.</p></div><div class="set-row" data-practice-help hidden><div class="set-copy"><strong>Тест управления 2.0 · маршрут 1012</strong><p>Ночь, слабый снег, без трафика, стабилизация выключена, зимний дрифт включён. Начальные условия только для этого заезда; обычная поездка не перезаписывается. Обычный тест сохраняет стандартную физику; кнопка аркады включает профиль Комфорт/Дрифт. Характер машины и коробка меняются только в тестовой сессии. Профиль управления сохраняется на устройстве при явном выборе.</p></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-physicsProfile">Характер машины</label><p id="nd-help-physicsProfile">Авто: Комфорт/Дрифт — больше сцепления на снегу, легче выезд с обочины и поддержка угла заноса под газом. Свои настройки сохраняют аркадную динамику Комфорт; Прежнее/Реализм — стандарт. Характер можно выбрать отдельно; DSC/DTC работают независимо.</p></div><div class="set-control"><select id="nd-set-physicsProfile" data-pref="physicsProfile" aria-describedby="nd-help-physicsProfile"><option value="follow">Авто</option><option value="stock">Стандарт</option><option value="comfort">Аркада · Комфорт</option><option value="drift">Аркада · Дрифт</option></select></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-transmissionMode">Коробка передач</label><p id="nd-help-transmissionMode">Q/E — ниже/выше; в автомате можно переключить вручную. В ручной автоматических переключений нет. LB/RB на геймпаде; на сенсоре появляются кнопки −/+.</p></div><div class="set-control"><select id="nd-set-transmissionMode" data-pref="transmissionMode" aria-describedby="nd-help-transmissionMode"><option value="auto">Автомат</option><option value="manual">Ручная</option></select></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-controlProfile">Профиль управления</label><p id="nd-help-controlProfile">Прежнее сохраняет старые реакции и настройки. Комфорт — спокойные поправки курса; Дрифт — быстрые перекладки. В обоих автоматический самовыворот помогает только в реальном заносе. Реализм — естественный самовыворот. Свои настройки сохраняют плавные аркадные анимации. Настройка руля действует на клавиатуру. Характер машины отдельно влияет на динамику всех устройств управления.</p></div><div class="set-control"><select id="nd-set-controlProfile" data-pref="controlProfile" aria-describedby="nd-help-controlProfile"><option value="legacy">Прежнее</option><option value="comfort">Комфорт</option><option value="drift">Дрифт</option><option value="realism">Реализм</option><option value="custom">Свои настройки</option></select></div></div>
+            <div class="set-row" data-legacy-control><div class="set-copy">
+              <label for="nd-set-steeringResponse">Отклик руля (прежнее)</label>
+              <p id="nd-help-steeringResponse">Скорость поворота руля с клавиатуры. В центре ход плавнее, при перекладке быстрее.</p></div>
+              <div class="set-control"><div class="set-range"><input type="range" min="70" max="130" step="5" id="nd-set-steeringResponse" data-pref="steeringResponse" aria-describedby="nd-help-steeringResponse"><output for="nd-set-steeringResponse" data-value="steeringResponse">100%</output></div></div>
+            </div>
+            
+            <div class="set-row" data-enhanced-control hidden><div class="set-copy"><label for="nd-set-controlSensitivity">Чувствительность</label><p id="nd-help-controlSensitivity">Начальная скорость поворота руля при нажатии A/D. Больше — быстрее первые градусы.</p></div><div class="set-control"><div class="set-range"><input type="range" id="nd-set-controlSensitivity" data-pref="controlSensitivity" aria-describedby="nd-help-controlSensitivity" min="50" max="150" step="5" value="100"/><output for="nd-set-controlSensitivity" data-value="controlSensitivity">100%</output></div></div></div>
+            <div class="set-row" data-enhanced-control hidden><div class="set-copy"><label for="nd-set-controlReturn">Возврат руля</label><p id="nd-help-controlReturn">Скорость возврата после отпускания клавиш. Учитывает скорость и сцепление передних колёс.</p></div><div class="set-control"><div class="set-range"><input type="range" id="nd-set-controlReturn" data-pref="controlReturn" aria-describedby="nd-help-controlReturn" min="50" max="150" step="5" value="100"/><output for="nd-set-controlReturn" data-value="controlReturn">100%</output></div></div></div>
+            <div class="set-row" data-enhanced-control hidden><div class="set-copy"><label for="nd-set-controlTransition">Перекладка</label><p id="nd-help-controlTransition">Скорость прохода руля через центр при смене направления.</p></div><div class="set-control"><div class="set-range"><input type="range" id="nd-set-controlTransition" data-pref="controlTransition" aria-describedby="nd-help-controlTransition" min="50" max="150" step="5" value="100"/><output for="nd-set-controlTransition" data-value="controlTransition">100%</output></div></div></div>
+            <div class="set-row" data-enhanced-control hidden><div class="set-copy"><label for="nd-set-controlSelfAlign">Самовыворот</label><p id="nd-help-controlSelfAlign">0% — ручное контрруление, руль возвращается к нулю. В «Комфорте», «Дрифте» и «Своих настройках» самовыворот помогает только при достаточно большом реальном заносе: короткие нажатия A/D на прямой не вызывают самостоятельной перекладки. В «Реализме» — естественная реакция передних колёс.</p></div><div class="set-control"><div class="set-range"><input type="range" id="nd-set-controlSelfAlign" data-pref="controlSelfAlign" aria-describedby="nd-help-controlSelfAlign" min="0" max="150" step="5" value="100"/><output for="nd-set-controlSelfAlign" data-value="controlSelfAlign">100%</output></div></div></div>
+            <div class="set-row" data-enhanced-control hidden><div class="set-copy"><label for="nd-set-controlCounterAssist">Помощь в контррулении</label><p id="nd-help-controlCounterAssist">Степень поддержки при сознательном удержании руля против заноса. 0% отключает добавку.</p></div><div class="set-control"><div class="set-range"><input type="range" id="nd-set-controlCounterAssist" data-pref="controlCounterAssist" aria-describedby="nd-help-controlCounterAssist" min="0" max="150" step="5" value="100"/><output for="nd-set-controlCounterAssist" data-value="controlCounterAssist">100%</output></div></div></div>
+            <div class="set-row" data-enhanced-control hidden><div class="set-copy"><label for="nd-set-controlThrottle">Газ</label><p id="nd-help-controlThrottle">Скорость нарастания запроса тяги с клавиатуры. Полная тяга остаётся доступной.</p></div><div class="set-control"><div class="set-range"><input type="range" id="nd-set-controlThrottle" data-pref="controlThrottle" aria-describedby="nd-help-controlThrottle" min="50" max="150" step="5" value="100"/><output for="nd-set-controlThrottle" data-value="controlThrottle">100%</output></div></div></div>
+            <div class="set-row" data-enhanced-control hidden><div class="set-copy"><label for="nd-set-controlBrake">Тормоз</label><p id="nd-help-controlBrake">Скорость нарастания тормозного усилия с клавиатуры.</p></div><div class="set-control"><div class="set-range"><input type="range" id="nd-set-controlBrake" data-pref="controlBrake" aria-describedby="nd-help-controlBrake" min="50" max="150" step="5" value="100"/><output for="nd-set-controlBrake" data-value="controlBrake">100%</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-snowSetup">Зимний дрифт</label>
+              <p id="nd-help-snowSetup">Задние шины лучше держат боковую нагрузку под газом. Коробка дольше держит передачу при пробуксовке. Выключи для прежней физики.</p></div>
+              <div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-snowSetup" data-pref="snowSetup" aria-describedby="nd-help-snowSetup"></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-stabilityMode">Стабилизация</label>
+              <p id="nd-help-stabilityMode">DSC снижает тягу и подтормаживает колесо. DTC допускает больше скольжения. ABS включена всегда.</p></div>
+              <div class="set-control"><select id="nd-set-stabilityMode" data-pref="stabilityMode" aria-describedby="nd-help-stabilityMode"><option value="off">Выкл.</option><option value="dtc">DTC · Спорт</option><option value="dsc">DSC · Контроль</option></select></div>
+            </div>
+            
+            <div class="set-row"><div class="set-copy"><label for="nd-set-keyboard">Клавиатура</label><p id="nd-help-keyboard">В обычной схеме стрелки двигают сиденье. Во второй схеме они дублируют газ, тормоз и руль.</p></div><div class="set-control"><select id="nd-set-keyboard" data-pref="keyboard" aria-describedby="nd-help-keyboard"><option value="wasd">W A S D</option><option value="wasd-arrows">WASD + стрелки</option></select></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-touchSide">Руль на телефоне</label><p id="nd-help-touchSide">Меняет местами сенсорный руль и блок педалей.</p></div><div class="set-control"><select id="nd-set-touchSide" data-pref="touchSide" aria-describedby="nd-help-touchSide"><option value="left">Слева</option><option value="right">Справа</option></select></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-hints">Подсказки на дороге</label><p id="nd-help-hints">Показывать направление следующего поворота и памятку клавиш.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-hints" data-pref="hints" aria-describedby="nd-help-hints"/></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-windowDriver">Стекло водителя</label><p id="nd-help-windowDriver">0% — закрыто, 100% — опущено.</p></div><div class="set-control"><div class="set-range"><input type="range" min="0" max="100" step="5" value="0" id="nd-set-windowDriver" data-pref="windowDriver" aria-describedby="nd-help-windowDriver"><output for="nd-set-windowDriver" data-value="windowDriver">0%</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-windowPassenger">Стекло пассажира</label><p id="nd-help-windowPassenger">0% — закрыто, 100% — опущено.</p></div><div class="set-control"><div class="set-range"><input type="range" min="0" max="100" step="5" value="0" id="nd-set-windowPassenger" data-pref="windowPassenger" aria-describedby="nd-help-windowPassenger"><output for="nd-set-windowPassenger" data-value="windowPassenger">0%</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-domeLight">Свет в салоне</label><p id="nd-help-domeLight">Освещает только кабину.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-domeLight" data-pref="domeLight" aria-describedby="nd-help-domeLight"></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-wiperMode">Дворники</label><p>Клавиша дворников переключает режим. Щётки завершают начатый взмах.</p></div><div class="set-control"><select id="nd-set-wiperMode" data-pref="wiperMode"><option value="off">Выключены</option><option value="intermittent">С паузой</option><option value="slow">Постоянно</option><option value="fast">Быстро</option></select></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-instrumentDimmer">Подсветка приборов</label><p>Освещение дороги не меняется.</p></div><div class="set-control"><div class="set-range"><input type="range" min="20" max="100" step="20" id="nd-set-instrumentDimmer" data-pref="instrumentDimmer"/><output for="nd-set-instrumentDimmer" data-value="instrumentDimmer">100%</output></div></div></div>
+            <div class="set-row"><div class="set-copy"><label for="nd-set-defrost">Обогрев стекла</label><p>Наледь оттаивает постепенно по мере прогрева.</p></div><div class="set-control"><input type="checkbox" id="nd-set-defrost" class="set-switch" data-pref="defrost"/></div></div>            
+            <div class="set-row"><div class="set-copy"><label for="nd-set-hudVisible">Приборы на экране</label><p id="nd-help-hudVisible">Клавиша H скрывает или возвращает HUD. Настройки остаются доступны.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-hudVisible" data-pref="hudVisible" aria-describedby="nd-help-hudVisible"/></div></div>            
+            <div class="set-row"><div class="set-copy"><label for="nd-set-driftHud">Индикатор заноса</label><p id="nd-help-driftHud">Угол и длина скольжения. Можно отключить независимо от подсказок.</p></div><div class="set-control"><input type="checkbox" class="set-switch" id="nd-set-driftHud" data-pref="driftHud" aria-describedby="nd-help-driftHud"/></div></div><details data-driver-editor class="driver-editor"><summary>Клавиши и геймпад</summary>
+  
+            <div class="set-row"><div class="set-copy"><label for="nd-binding-action">Назначение клавиш</label><p>Выберите действие и нажмите «изменить». Занятые клавиши меняются местами. Esc зарезервирован для меню.</p></div><div class="driver-key-edit"><select id="nd-binding-action" data-binding-action></select><button type="button" class="driver-bind" data-binding-record aria-pressed="false">Изменить</button></div></div>
+  <p class="driver-status" data-binding-message role="status" aria-live="polite"></p>
+  
+            <div class="set-row"><div class="set-copy"><label for="nd-pad-enabled">Геймпад</label><p>Левый стик: руль. RT/R2: газ. LT/L2: тормоз. A/×: ручник. LB/L1 и RB/R1: передачи. Для звука один раз нажмите или коснитесь страницы.</p></div><input id="nd-pad-enabled" class="set-switch" type="checkbox" data-pad-enabled></div>
+  
+            <div class="set-row"><div class="set-copy"><label for="nd-pad-dz">Мёртвая зона руля</label><p>Увеличьте, если отпущенный стик поворачивает машину.</p></div><div class="set-range"><input id="nd-pad-dz" type="range" min="2" max="40" step="1" value="12" data-pad-dz><output for="nd-pad-dz" data-pad-value>12%</output></div></div>
+  
+            <div class="set-row" data-legacy-control><div class="set-copy"><label for="nd-counter-effort">Помощь при контррулении (прежнее)</label><p>Добавляет усилие рук только при вашем встречном нажатии в заносе. Машина не поворачивает сама. На возврат руля и геймпад не влияет.</p></div><input id="nd-counter-effort" type="checkbox" class="set-switch" data-counter-effort></div>
+  <p class="driver-status" data-pad-status role="status"></p><button class="driver-bind" type="button" data-binding-reset>Стандартное управление</button></details><div class="set-row cabin-commands"><div class="set-copy"><strong>Органы управления</strong><p>Изменения вступят в силу при возвращении в заезд.</p></div><div class="cabin-switches"><button type="button" data-cabin-command="ignition" aria-pressed="true"><kbd data-driver-key="KeyI">I</kbd> <span data-engine-command-label>Заглушить</span></button><button type="button" data-cabin-command="leftSignal" aria-pressed="false"><kbd data-driver-key="KeyZ">Z</kbd> Левый</button><button type="button" data-cabin-command="rightSignal" aria-pressed="false"><kbd data-driver-key="KeyX">X</kbd> Правый</button><button type="button" data-cabin-command="washer"><kbd data-driver-key="KeyG">G</kbd> Омыватель</button><button type="button" data-cabin-command="windowDriver" aria-pressed="false"><kbd data-driver-key="KeyJ">J</kbd> Стекло водителя</button><button type="button" data-cabin-command="windowPassenger" aria-pressed="false"><kbd data-driver-key="KeyN">N</kbd> Стекло пассажира</button><button type="button" data-cabin-command="domeLight" aria-pressed="false"><kbd data-driver-key="KeyL">L</kbd> Свет салона</button><button type="button" data-cabin-command="hazards" aria-pressed="false"><kbd data-driver-key="KeyB">B</kbd> Аварийка</button></div></div><div class="set-keys"><span><kbd data-driver-key="Space">Space</kbd> Ручник</span><span><kbd data-driver-key="KeyR">R</kbd> На дорогу</span><span><kbd data-driver-key="KeyF">F</kbd> Фары</span><span><kbd data-driver-key="KeyQ">Q</kbd><kbd data-driver-key="KeyE">E</kbd> Передачи −/+</span><span><kbd>Esc</kbd> Настройки</span></div></section></div></div>
+      <footer class="set-foot"><button type="button" class="set-reset" data-settings-reset>Сбросить раздел</button><span class="set-notice" data-notice role="status"></span><span class="set-stored" data-storage>На этом устройстве</span><button type="button" class="set-resume" data-settings-close>Продолжить <span aria-hidden="true">→</span></button></footer>
+    </div>
+  </dialog>
+  <!-- Original inline night landscape: no cover image, renderer or extra request to wait for. -->
+  <section class="boot" aria-labelledby="entry-heading">
+    <svg class="entry-landscape" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="nd-night" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#080e17"/><stop offset=".62" stop-color="#1b2b3c"/><stop offset="1" stop-color="#101b29"/></linearGradient>
+        <linearGradient id="nd-snow" x2=".28" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#314354"/><stop offset=".42" stop-color="#1d2b37"/><stop offset="1" stop-color="#0b121b"/></linearGradient>
+        <radialGradient id="nd-lamp"><stop stop-color="#f8cb91" stop-opacity=".49"/><stop offset=".2" stop-color="#c99465" stop-opacity=".24"/><stop offset="1" stop-color="#ad7950" stop-opacity="0"/></radialGradient>
+        <path id="nd-pine" d="M0-102-6-77-3-78-11-62-7-64-18-45-12-47-24-28-18-30-31-9-5-14-4 0H4L5-14 29-8 18-31 23-26 12-46 17-44 7-64 11-61 3-81 5-78Z"/>
+        <g id="nd-grove"><use href="#nd-pine" transform="translate(-60 1) scale(.66)"/><use href="#nd-pine" transform="translate(-28) scale(.9)"/><use href="#nd-pine" transform="translate(6 3) scale(1.14)"/><use href="#nd-pine" transform="translate(41 2) scale(.76)"/><use href="#nd-pine" transform="translate(68 4) scale(.91)"/></g>
+      </defs>
+      <path fill="url(#nd-night)" d="M0 0h1280v720H0z"/>
+      <path fill="#28394a" d="M0 392Q118 336 181 354T378 365Q524 324 630 350T885 348Q1021 319 1154 350T1280 344v112H0z"/>
+      <path fill="#202f3e" d="M0 390q168-55 321-9t345-8q148-35 276-2t338-19v100H0z"/>
+      <g fill="#1b2a37"><use href="#nd-grove" transform="translate(139 404) scale(1.03 .75)"/><use href="#nd-grove" transform="translate(331 397) scale(.8 .61)"/><use href="#nd-grove" transform="translate(653 394) scale(.76 .49)"/><use href="#nd-grove" transform="translate(976 390) scale(.74 .51)"/><use href="#nd-grove" transform="translate(1113 400) scale(1.08 .7)"/></g>
+      <path d="M0 403Q162 383 342 397T611 400q150-18 223-9t211-7q143-8 235-1v337H0z" fill="#192633"/>
+      <path d="M697 397c94-3 171 1 190 6 35 9-45 19-87 25-128 22-111 53 24 83 152 33 340 78 450 209H421c89-87 285-142 335-180 44-32-82-52-77-78 3-17 59-29 108-39 47-8 92-13 68-17-21-5-91-6-158-9z" fill="url(#nd-snow)"/>
+      <path d="M865 404c48 9-132 26-150 51-15 24 65 43 138 61M1095 720c-51-72-171-122-265-160" fill="none" stroke="#7993a0" stroke-opacity=".14" stroke-width="1.5"/>
+      <g fill="#101b25"><use href="#nd-grove" transform="translate(1085 405) scale(1.05 1.1)"/><use href="#nd-grove" transform="translate(1221 407) scale(1.32 1.6)"/><use href="#nd-grove" transform="translate(279 410) scale(1.36 1.34)"/><use href="#nd-grove" transform="translate(85 418) scale(1.8 1.81)"/></g>
+      <ellipse cx="910" cy="330" rx="35" ry="23" fill="url(#nd-lamp)" opacity=".67"/>
+      <ellipse cx="903" cy="396" rx="143" ry="78" fill="url(#nd-lamp)"/>
+      <ellipse cx="843" cy="432" rx="124" ry="17" fill="url(#nd-lamp)" opacity=".84"/>
+      <path d="M887 414v-76q0-5 5-6l18-3" stroke="#0a141e" stroke-width="3" fill="none"/><path d="m904 330 9-2" stroke="#ffdda5" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M819 402v-29l8-2" stroke="#111e2a" stroke-width="1.4" fill="none"/><path d="m825 372 3-1" stroke="#dfbea0" stroke-width="1.4"/>
+    </svg>
+    <div class="entry-wordmark"><i class="nd-mark" aria-hidden="true"></i> NIGHTDRIVE</div>
+    <div class="entry-copy">
+      <p class="entry-kicker">Зимний маршрут</p>
+      <h1 id="entry-heading">Ночная трасса</h1>
+      <div id="status" role="status" aria-atomic="true">Подготовка заезда…</div>
+      <noscript>Чтобы начать заезд, включите JavaScript в браузере.</noscript>
+      <button type="button" class="vehicle-recover" id="vehicle-recover" hidden>Вернуться к M5 E60</button>
+    </div>
+  </section>
+  <script>
+    addEventListener('error', e => {
+      const el = document.querySelector('#status');
+      if (el) {
+        el.hidden = false;
+        el.textContent = 'Ошибка: ' + (e.message || e.error);
+      }
+    });
+  </script>
+  <script type="module">
+    import('./js/main.js?v=27').catch(error => {
+      const el = document.querySelector('#status');
+      el.hidden = false;
+      el.textContent = 'Не удалось загрузить игровой модуль. Перезапусти BAT и обнови страницу.';
+      console.error(error);
+    });
+  </script>
+</body>
+</html>
